@@ -1,21 +1,24 @@
 from datetime import date
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from fastapi.params import Depends
-from pydantic import BaseModel, Field, ValidationError, field_validator
-from sqlalchemy.orm import Session
+from pydantic import BaseModel, Field, field_validator
 
 from fastapi_restful.cbv import cbv
-"""""""""from database import get_db"""""""""
 from routers.base import BaseAPI
-import models
 from json_store import JsonStore, get_file
 
 
 router = APIRouter(prefix="/books", tags=["Book"])
 
-class BookCreate(BaseModel):
 
+def check_no_digits(value: str | None):
+    if value is not None and any(char.isdigit() for char in value):
+        raise ValueError("No digits allowed in Names")
+    return value
+
+
+class BookCreate(BaseModel):
     isbn: str
     title: str
     author: str
@@ -23,13 +26,23 @@ class BookCreate(BaseModel):
     publishedYear: date
     isAvailable: bool
 
-    @field_validator('author', 'publisher')
-    def check_no_digits(cls, value:str):
-        if any(char.isdigit() for char in value):
-            raise ValidationError("No digits allowed in Names")
-        else:
-            return value
-    
+    @field_validator("author", "publisher")
+    def validate_names(cls, value: str):
+        return check_no_digits(value)
+
+
+class BookUpdate(BaseModel):
+    isbn: str | None = None
+    title: str | None = None
+    author: str | None = None
+    publisher: str | None = None
+    publishedYear: date | None = None
+    isAvailable: bool | None = None
+
+    @field_validator("author", "publisher")
+    def validate_names(cls, value: str | None):
+        return check_no_digits(value)
+
 
 class BookResponse(BookCreate):
     id: int = Field(..., gt=0)
@@ -39,32 +52,55 @@ class BookResponse(BookCreate):
 class BookAPI(BaseAPI):
     db: JsonStore = Depends(get_file)
 
-    @router.get("/books", response_model=list[BookResponse])
-    def getbooks(self):
-        return self.db.query(models.BOOKS).all()
+    @router.get("", response_model=list[BookResponse])
+    def getbooks(self, q: str | None = None):
+        books = self.db.load()
+        if q is None:
+            return books
 
-    # TODO!!!!!!!!!
-    @router.get("/books?q={query}", response_model=list[BookResponse])
-    def getbooks(self):
-        return self.db.query(models.BOOKS).all()
-    # !!!!!!!!!!!
+        q = q.lower()
+        result = []
+        for book in books:
+            if q in book["title"].lower() or q in book["author"].lower() or q in book["isbn"].lower():
+                result.append(book)
+        return result
 
-    @router.get("/books/{id}", response_model=BookResponse)
-    def getbook_by_id(self, id:int):
-        return self.get_or_404(self.db, models.BOOKS, id)
-    
-    @router.post("/books", response_model=BookResponse)
-    def createbook(self, book:BookCreate):
-        db_book = models.BOOKS(title = book.title, author = book.author, publisher = book.publisher, publishedYear = date.Year, isAvailable = True)
-        self.db.add(db_book)
-        self.db.commit()
-        self.db.refresh(db_book)
-        return db_book
+    @router.get("/{id}", response_model=BookResponse)
+    def getbook_by_id(self, id: int):
+        for book in self.db.load():
+            if book["id"] == id:
+                return book
+        raise HTTPException(status_code=404, detail="Buch nicht gefunden")
 
+    @router.post("", response_model=BookResponse, status_code=201)
+    def createbook(self, book: BookCreate):
+        data = self.db.load()
+        new_book = book.model_dump(mode="json")
+        new_book["id"] = self.db.next_id(data)
+        data.append(new_book)
+        self.db.save(data)
+        return new_book
 
-    @router.delete("/{book_id}")
-    def delete_book(self, book_id:int):
-        db_book = self.get_or_404(self.db, models.BOOKS, book_id)
-        self.db.delete(db_book)
-        self.db.commit()
-        return f"Buch mit Id {book_id} wurde von der Tabelle gelöscht."
+    @router.patch("/{id}", response_model=BookResponse)
+    def updatebook(self, id: int, book: BookUpdate):
+        data = self.db.load()
+        changes = book.model_dump(mode="json", exclude_unset=True)
+
+        for stored in data:
+            if stored["id"] == id:
+                stored.update(changes)
+                self.db.save(data)
+                return stored
+
+        raise HTTPException(status_code=404, detail="Buch nicht gefunden")
+
+    @router.delete("/{id}")
+    def delete_book(self, id: int):
+        data = self.db.load()
+        new_data = [b for b in data if b["id"] != id]
+
+        if len(new_data) == len(data):
+            raise HTTPException(status_code=404, detail="Buch nicht gefunden")
+
+        self.db.save(new_data)
+        return f"Buch mit Id {id} wurde gelöscht."

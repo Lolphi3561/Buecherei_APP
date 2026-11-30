@@ -26,3 +26,6 @@ class JsonStore:
 
 def get_file() -> JsonStore:
     return JsonStore("books.json")
+
+def get_loans_file() -> JsonStore:
+    return JsonStore("loans.json")
