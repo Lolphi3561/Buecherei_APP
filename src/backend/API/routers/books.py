@@ -9,6 +9,7 @@ from fastapi_restful.cbv import cbv
 """""""""from database import get_db"""""""""
 from routers.base import BaseAPI
 import models
+from json_store import JsonStore, get_file
 
 
 router = APIRouter(prefix="/books", tags=["Book"])
@@ -54,7 +55,7 @@ class BookAPI(BaseAPI):
     
     @router.post("/books", response_model=BookResponse)
     def createbook(self, book:BookCreate):
-        db_book = models.BOOKS(title = book.title, author = book.author, publisher = book.publisher, publishedYear = DateTime.Year, isAvailable = True)
+        db_book = models.BOOKS(title = book.title, author = book.author, publisher = book.publisher, publishedYear = date.Year, isAvailable = True)
         self.db.add(db_book)
         self.db.commit()
         self.db.refresh(db_book)

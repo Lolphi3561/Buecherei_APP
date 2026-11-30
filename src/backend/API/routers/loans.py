@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from fastapi_restful.cbv import cbv
 from routers.base import BaseAPI
 import models
+from json_store import JsonStore, get_file
 
 router = APIRouter(prefix="/loans", tags=["Loan"])
 
@@ -27,7 +28,7 @@ class LoanResponse(LoanCreate):
 
 @cbv(router)
 class LoanAPI(BaseAPI):
-    db: Session = Depends(get_db)
+    db: JsonStore = Depends(get_file)
         
     @router.post("/loans", response_model=LoanResponse)
     def creat_loan(self, loan:LoanCreate):
