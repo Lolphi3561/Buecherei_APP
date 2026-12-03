@@ -50,9 +50,11 @@ class BookResponse(BookCreate):
 
 @cbv(router)
 class BookAPI(BaseAPI):
+
     db: JsonStore = Depends(get_file)
 
-    @router.get("", response_model=list[BookResponse])
+
+    @router.get("/", response_model=list[BookResponse])
     def getbooks(self, q: str | None = None):
         books = self.db.load()
         if q is None:
@@ -72,7 +74,7 @@ class BookAPI(BaseAPI):
                 return book
         raise HTTPException(status_code=404, detail="Buch nicht gefunden")
 
-    @router.post("", response_model=BookResponse, status_code=201)
+    @router.post("/", response_model=BookResponse, status_code=201)
     def createbook(self, book: BookCreate):
         data = self.db.load()
         new_book = book.model_dump(mode="json")
@@ -80,19 +82,6 @@ class BookAPI(BaseAPI):
         data.append(new_book)
         self.db.save(data)
         return new_book
-
-    @router.patch("/{id}", response_model=BookResponse)
-    def updatebook(self, id: int, book: BookUpdate):
-        data = self.db.load()
-        changes = book.model_dump(mode="json", exclude_unset=True)
-
-        for stored in data:
-            if stored["id"] == id:
-                stored.update(changes)
-                self.db.save(data)
-                return stored
-
-        raise HTTPException(status_code=404, detail="Buch nicht gefunden")
 
     @router.delete("/{id}")
     def delete_book(self, id: int):

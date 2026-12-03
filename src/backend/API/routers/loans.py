@@ -38,7 +38,7 @@ class LoanResponse(LoanCreate):
 class LoanAPI(BaseAPI):
     db: JsonStore = Depends(get_loans_file)
 
-    @router.post("", response_model=LoanResponse, status_code=201)
+    @router.post("/", response_model=LoanResponse, status_code=201)
     def create_loan(self, loan: LoanCreate):
         data = self.db.load()
         new_loan = loan.model_dump(mode="json")

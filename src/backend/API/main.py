@@ -5,13 +5,9 @@ from routers import books, loans
 from starlette import status
 import uvicorn
 
-# Einstiegspunkt
-
-# Erstellt alle Tabellen in der Datenbank (falls nicht existent)
 
 app = FastAPI(title="myApp0", description="myapp", version="1.0.0")
 
-# custom validation error handler
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     errors= []
